@@ -14,6 +14,8 @@ Standalone desktop language assistant.
 
 **Replacement target**: The original editable selection eligible to receive the result of its request. Captured text alone does not identify a replacement target.
 
+**Controlled clipboard workflow**: A development-only workflow that captures text through the clipboard and may deliver a text result to the currently focused field without a verified replacement target.
+
 **Provider**: A source of text generation or speech synthesis for the assistant.
 
 **Model reference**: The text identifier for a downloadable model artifact or the repository that offers it.

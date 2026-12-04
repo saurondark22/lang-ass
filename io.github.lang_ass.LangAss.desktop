@@ -2,6 +2,6 @@
 Type=Application
 Name=Lang Ass
 Exec=lang-ass
-Icon=accessories-text-editor
+Icon=io.github.lang_ass.LangAss
 Terminal=false
 Categories=Utility;

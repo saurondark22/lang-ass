@@ -15,6 +15,7 @@
 #include <QWidget>
 #include <QWindow>
 #include <fcntl.h>
+#include <memory>
 #include <optional>
 #include <poll.h>
 #include <unistd.h>
@@ -31,6 +32,7 @@ const auto shortcuts = u"org.freedesktop.portal.GlobalShortcuts"_s;
 const auto requestInterface = u"org.freedesktop.portal.Request"_s;
 const auto sessionInterface = u"org.freedesktop.portal.Session"_s;
 const auto action = u"text-to-text"_s;
+const auto audioAction = u"text-to-audio"_s;
 const auto remoteDesktop = u"org.freedesktop.portal.RemoteDesktop"_s;
 const auto clipboard = u"org.freedesktop.portal.Clipboard"_s;
 const auto plainUtf8 = u"text/plain;charset=utf-8"_s;
@@ -193,7 +195,8 @@ void Shortcut::reset() {
         bus.disconnect(service, session, sessionInterface, u"Closed"_s, this, SLOT(sessionClosed(QDBusMessage)));
     session.clear();
     automationEnded();
-    status = u"Unavailable"_s;
+    status.fill(u"Unavailable"_s);
+    activationTokens = {};
     emit changed();
 }
 
@@ -232,7 +235,8 @@ void Shortcut::response(uint code, const QVariantMap &results, const QDBusMessag
         if (!session.isEmpty()) {
             bus.connect(service, session, sessionInterface, u"Closed"_s, this, SLOT(sessionClosed(QDBusMessage)));
             const ShortcutEntries entries{{action, {{u"description"_s, u"Text-to-Text"_s},
-                                                     {u"preferred_trigger"_s, u"ALT+q"_s}}}};
+                                                     {u"preferred_trigger"_s, u"ALT+q"_s}}},
+                                          {audioAction, {{u"description"_s, u"Text-to-Audio"_s}}}};
             request(u"BindShortcuts"_s, {QVariant::fromValue(QDBusObjectPath(session)),
                                         QVariant::fromValue(entries), QString{}});
             return;
@@ -240,18 +244,17 @@ void Shortcut::response(uint code, const QVariantMap &results, const QDBusMessag
     } else if (code == 0 && !(method == "ListShortcuts"_L1 && bindingChangedDuringList)) {
         updateBinding(results.value(u"shortcuts"_s));
     } else if (method == "BindShortcuts"_L1 && code == 1) {
-        status = u"Unbound"_s;
+        status.fill(u"Unbound"_s);
     }
     emit changed();
 }
 
 void Shortcut::updateBinding(const QVariant &value) {
-    status = u"Unbound"_s;
+    status.fill(u"Unbound"_s);
     for (const auto &[id, info] : qdbus_cast<ShortcutEntries>(value)) {
-        if (id != action) continue;
+        if (id != action && id != audioAction) continue;
         const auto trigger = info.value(u"trigger_description"_s).toString();
-        if (!trigger.isEmpty()) status = trigger;
-        break;
+        if (!trigger.isEmpty()) status[id == audioAction] = trigger;
     }
 }
 
@@ -264,16 +267,20 @@ void Shortcut::shortcutsChanged(const QDBusObjectPath &handle, const QDBusMessag
 
 void Shortcut::shortcutActivated(const QDBusObjectPath &handle, const QString &id,
                                  qulonglong, const QVariantMap &options) {
-    if (handle.path() == session && id == action) {
-        activationToken = options.value(u"activation_token"_s).toString();
-        emit activated(activationToken);
+    if (handle.path() == session && (id == action || id == audioAction)) {
+        const auto index = id == audioAction;
+        activationTokens[index] = options.value(u"activation_token"_s).toString();
+        emit activated(index ? Mode::Audio : Mode::Text, activationTokens[index]);
     }
 }
 
 void Shortcut::shortcutReleased(const QDBusObjectPath &handle, const QString &id,
                                 qulonglong, const QVariantMap &options) {
-    if (handle.path() == session && id == action)
-        emit released(options.value(u"activation_token"_s, std::exchange(activationToken, {})).toString());
+    if (handle.path() == session && (id == action || id == audioAction)) {
+        const auto index = id == audioAction;
+        emit released(index ? Mode::Audio : Mode::Text,
+                      options.value(u"activation_token"_s, std::exchange(activationTokens[index], {})).toString());
+    }
 }
 
 void Shortcut::sessionClosed(const QDBusMessage &message) {
@@ -300,15 +307,19 @@ void Shortcut::automationEnded() {
     emit changed();
 }
 
-void Shortcut::chord(int key) {
+void Shortcut::chord(int key, std::function<void(bool)> done) {
+    struct Chord { int pending = 4; bool valid = true; };
+    auto result = std::make_shared<Chord>();
     const auto handle = QVariant::fromValue(QDBusObjectPath(remoteSession));
     constexpr int control = 0xffe3; // XKB Control_L keysym.
     for (const auto [symbol, state] : {std::pair{control, 1u}, {key, 1u}, {key, 0u}, {control, 0u}}) {
         auto *pending = new QDBusPendingCallWatcher(bus.asyncCall(call(desktop, remoteDesktop,
-            u"NotifyKeyboardKeysym"_s, {handle, QVariantMap{}, symbol, state})), this);
-        connect(pending, &QDBusPendingCallWatcher::finished, this, [](auto *watcher) {
+            u"NotifyKeyboardKeysym"_s, {handle, QVariantMap{}, symbol, state}), 500), this);
+        connect(pending, &QDBusPendingCallWatcher::finished, this, [result, done](auto *watcher) {
+            result->valid &= !watcher->isError();
             if (watcher->isError()) qWarning() << "Keyboard portal rejected input:" << watcher->error().name();
             watcher->deleteLater();
+            if (--result->pending == 0 && done) done(result->valid);
         });
     }
 }
@@ -389,7 +400,7 @@ void Shortcut::clipboardChanged(const QDBusObjectPath &handle, const QVariantMap
     }
 }
 
-void Shortcut::pasteSelection(const QString &text) {
+void Shortcut::pasteSelection(const QString &text, std::function<void(bool)> done) {
     if (localTools) {
         if (clipboardSource.state() != QProcess::NotRunning) {
             clipboardSource.kill();
@@ -397,16 +408,14 @@ void Shortcut::pasteSelection(const QString &text) {
         }
         clipboardSource.start(u"wl-copy"_s, {u"--foreground"_s, u"--sensitive"_s, u"--type"_s, plainUtf8});
         if (!clipboardSource.waitForStarted(150)) {
-            emit automationNotice(u"Could not start the clipboard helper."_s);
+            done(false);
             return;
         }
         clipboardSource.write(text.toUtf8());
         clipboardSource.closeWriteChannel();
         const auto job = ++clipboardJob;
-        QTimer::singleShot(150, this, [this, job] {
-            if (job != clipboardJob) return;
-            if (clipboardSource.state() == QProcess::NotRunning || !localChord(47))
-                emit automationNotice(u"Could not send paste."_s);
+        QTimer::singleShot(150, this, [this, job, done] {
+            done(job == clipboardJob && clipboardSource.state() != QProcess::NotRunning && localChord(47));
         });
         const auto source = clipboardSource.processId();
         QTimer::singleShot(1500, this, [this, source] {
@@ -415,15 +424,15 @@ void Shortcut::pasteSelection(const QString &text) {
         return;
     }
     if (!automation) {
-        emit automationNotice(u"Paste skipped because keyboard access is unavailable."_s);
+        done(false);
         return;
     }
     pasteData = text.toUtf8();
     const auto job = ++clipboardJob;
     const auto reply = bus.call(call(desktop, clipboard, u"SetSelection"_s,
         {QVariant::fromValue(QDBusObjectPath(remoteSession)), QVariantMap{{u"mime_types"_s, QStringList{plainUtf8, u"text/plain"_s}}}}), QDBus::Block, 500);
-    if (reply.type() == QDBusMessage::ReplyMessage) chord('v');
-    else emit automationNotice(u"Could not put the result on the clipboard."_s);
+    if (reply.type() == QDBusMessage::ReplyMessage) chord('v', std::move(done));
+    else { pasteData.clear(); done(false); }
     QTimer::singleShot(1000, this, [this, job] { if (job == clipboardJob) pasteData.clear(); });
 }
 

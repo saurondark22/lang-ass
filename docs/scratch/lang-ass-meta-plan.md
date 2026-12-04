@@ -18,24 +18,10 @@
 
 ## Sources and references
 
-- [Project handover](../handoff/handover.md) is the baseline for product behavior. This brief records the narrower KDE-first scope and controlled-workflow exception. No existing application code, related scratch plan, or ADR was found.
+- [Project handover](../handoff/handover.md) is the baseline for product behavior. The [clipboard ADR](../adr/0001-kde-wayland-debug-text-workflow.md) and [offline processing ADR](../adr/0002-local-cpu-processing.md) record the implemented KDE-first decisions.
 - [Global Shortcuts portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html), [Clipboard portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Clipboard.html), and [AT-SPI EditableText](https://docs.gtk.org/atspi2/iface.EditableText.html) are feasibility references, not integration selections or evidence of app coverage.
-- [llama.cpp](https://github.com/ggml-org/llama.cpp) and [sherpa-onnx Kokoro](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html) are local-processing candidates, not selections or performance claims.
 
-# Session-specific context
+## Remaining work
 
-## Session 1
-
-Plan the KDE Plasma Wayland text workflow: select text, trigger the hotkey, choose a Prompt, and receive the result in the editor without manual copy or paste on the supported path. Capture before the picker opens; on submission, close the picker before processing so focus can return to the editor. Use fixed output in place of real processing. Providers, models, and speech synthesis are out of scope.
-
-The [KDE debug workflow](../adr/0001-kde-wayland-debug-text-workflow.md) allows focused-window paste in stock editors for Session 1, not as a normal-use fallback. Chat drafts and browser editors such as Google Docs remain compatibility targets, not guarantees.
-
-## Session 2
-
-Plan real processing through the established workflow. The first milestone covers all four bundled Prompts: Proofread and Rewrite transform text; Normal Read speaks the original text; Summary Read summarizes it before speaking. Both audio Prompts play their results in the app.
-
-Use one working default for text generation and one for speech. All four Prompts must work offline after setup without requiring a separately installed app or a GPU. Carry forward the privacy and result-handling commitments above. User-facing provider, model, and voice selection remains a launch requirement, not a blocker for this milestone. Specific providers, models, voices, runtimes, and packaging remain open.
-
-# Session dependencies
-
-Both areas are scoped in this meta-plan. The user starts both sessions. Plan and implement each area in order rather than completing both detailed plans upfront. Session 1 comes first and has no upstream project dependency. Session 2 implementation depends on Session 1 establishing the input, Prompt selection, and result flow. Provider, model, and voice research can overlap with Session 1. Deferred desktop work isn't a prerequisite for either session.
+- [KDE Wayland workflow](kde-wayland-text-workflow-implementation-plan.md): safe replacement and desktop verification.
+- [Offline processing](offline-processing-implementation-plan.md): model setup, runtime verification, and deferred provider work.

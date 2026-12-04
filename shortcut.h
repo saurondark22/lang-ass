@@ -5,30 +5,33 @@
 #include <QDBusObjectPath>
 #include <QObject>
 #include <QProcess>
+#include <array>
+#include <functional>
 
 inline constexpr auto appId = "io.github.lang_ass.LangAss";
 
 class QWidget;
+enum class Mode { Text, Audio };
 
 class Shortcut final : public QObject {
     Q_OBJECT
 public:
     explicit Shortcut(QObject *parent = nullptr);
     ~Shortcut() override;
-    QString binding() const { return status; }
+    QString binding(Mode mode = Mode::Text) const { return status[static_cast<unsigned>(mode)]; }
     bool configurable() const { return !session.isEmpty() && requestPath.isEmpty(); }
     void configure();
     void refresh();
     bool automationReady() const { return automation || localTools; }
     void enableAutomation();
     void copySelection();
-    void pasteSelection(const QString &text);
+    void pasteSelection(const QString &text, std::function<void(bool)> done);
     static void showPicker(QWidget &picker, const QString &token);
 
 signals:
     void changed();
-    void activated(const QString &token);
-    void released(const QString &token);
+    void activated(Mode mode, const QString &token);
+    void released(Mode mode, const QString &token);
     void selectionCopied(const QString &text);
     void automationNotice(const QString &message);
 
@@ -46,7 +49,7 @@ private:
     void start();
     void request(const QString &method, QVariantList args, QVariantMap options = {}, bool remote = false);
     void automationEnded();
-    void chord(int key);
+    void chord(int key, std::function<void(bool)> done = {});
     void finishLocalCopy(const QString &text = {});
     void clearRequest();
     void reset();
@@ -54,11 +57,12 @@ private:
 
     QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("lang-ass-shortcuts"));
     QString session, requestPath, operation;
-    QString status = QStringLiteral("Unavailable");
+    std::array<QString, 2> status{QStringLiteral("Unavailable"), QStringLiteral("Unavailable")};
     unsigned epoch = 0;
     bool portalLost = false;
     bool bindingChangedDuringList = false;
-    QString remoteSession, activationToken;
+    QString remoteSession;
+    std::array<QString, 2> activationTokens;
     QByteArray pasteData;
     QProcess clipboardWatch;
     bool waitingForCopyOffer = false;
