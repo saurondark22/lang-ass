@@ -24,13 +24,14 @@ qt_add_resources(lang-ass branding PREFIX "/icons" BASE assets FILES assets/lang
 target_link_libraries(lang-ass PRIVATE Qt6::Widgets Qt6::DBus Qt6::Network Qt6::Multimedia)
 add_executable(text-worker text_worker.cpp)
 target_link_libraries(text-worker PRIVATE Qt6::Core llama)
-install(TARGETS lang-ass RUNTIME DESTINATION bin)
-install(TARGETS text-worker RUNTIME DESTINATION libexec/lang-ass)
-install(FILES speech_worker.py DESTINATION libexec/lang-ass)
-install(FILES io.github.lang_ass.LangAss.desktop DESTINATION share/applications)
+install(TARGETS lang-ass RUNTIME DESTINATION bin COMPONENT LangAss)
+install(TARGETS text-worker RUNTIME DESTINATION libexec/lang-ass COMPONENT LangAss)
+install(FILES speech_worker.py DESTINATION libexec/lang-ass COMPONENT LangAss)
 install(FILES assets/lang-ass-icon.png DESTINATION share/icons/hicolor/256x256/apps
-    RENAME io.github.lang_ass.LangAss.png)
-install(FILES ${llama_cpp_SOURCE_DIR}/LICENSE DESTINATION share/lang-ass/licenses RENAME llama.cpp-LICENSE)
-install(SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/install_speech.cmake)
+    RENAME io.github.lang_ass.LangAss.png COMPONENT LangAss)
+install(FILES ${llama_cpp_SOURCE_DIR}/LICENSE DESTINATION share/lang-ass/licenses
+    RENAME llama.cpp-LICENSE COMPONENT LangAss)
+install(SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/install_speech.cmake COMPONENT LangAss)
+install(FILES io.github.lang_ass.LangAss.desktop DESTINATION share/applications COMPONENT LangAss)
 
 add_subdirectory(fixture EXCLUDE_FROM_ALL)

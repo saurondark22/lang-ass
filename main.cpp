@@ -128,8 +128,8 @@ private:
 
 class Assistant final : public QObject {
 public:
-    Assistant(QString fixturePath, bool debugAppend, bool controlled)
-        : fixture(std::move(fixturePath)), debugAppend(debugAppend), controlled(controlled) {
+    Assistant(QString fixturePath, bool debugAppend)
+        : fixture(std::move(fixturePath)), debugAppend(debugAppend) {
         tray.setIcon(QApplication::windowIcon());
         tray.setToolTip(u"Lang Ass"_s);
         tray.setContextMenu(&menu);
@@ -153,8 +153,7 @@ public:
             requestMode = mode;
             activation = token;
             if (!fixture.isEmpty()) activate(token);
-            else if (this->controlled) beginClipboardCapture(token);
-            else open({}, u"Safe selection capture is unavailable. Type or paste text."_s);
+            else beginClipboardCapture(token);
         });
         connect(&shortcut, &Shortcut::selectionCopied, this, [this](const QString &text) {
             if (state != State::Capturing) return;
@@ -184,8 +183,7 @@ private:
             qInfo() << "[DEBUG-a4f2] capture trigger: released"
                     << "app owns focus:" << (QGuiApplication::focusWindow() != nullptr);
         if (!shortcut.automationReady()) {
-            shortcut.enableAutomation();
-            open({}, u"Keyboard and clipboard access is unavailable. Type or paste text, or retry the shortcut after granting access."_s);
+            open({}, u"Local clipboard helpers are unavailable. Type or paste text."_s);
             return;
         }
         state = State::Capturing;
@@ -416,7 +414,6 @@ private:
 
     const QString fixture;
     const bool debugAppend;
-    const bool controlled;
     Mode requestMode = Mode::Text;
     std::array<bool, 2> shortcutPress{};
     State state = State::Idle;
@@ -454,8 +451,6 @@ int main(int argc, char **argv) {
     parser.addOption(fixture);
     const QCommandLineOption debugAppend(u"debug-append"_s, u"Append fixed text to captured fixture selections."_s);
     parser.addOption(debugAppend);
-    const QCommandLineOption controlled(u"controlled-clipboard"_s, u"Opt into development clipboard capture and focused-window paste."_s);
-    parser.addOption(controlled);
     parser.process(app);
     if (!app.platformName().startsWith("wayland"_L1)) {
         qCritical("Lang Ass requires native Wayland.");
@@ -466,11 +461,7 @@ int main(int argc, char **argv) {
     QLockFile lock(QDir(runtime).filePath(QString::fromLatin1(appId) + u".lock"_s));
     lock.setStaleLockTime(0);
     if (!lock.tryLock(0)) return 1;
-    if (parser.isSet(controlled) && parser.isSet(fixture)) parser.showHelp(1);
     if (parser.isSet(debugAppend) && !parser.isSet(fixture)) parser.showHelp(1);
-    const bool enableControlled = parser.isSet(controlled) && QMessageBox::warning(nullptr, u"Controlled clipboard workflow"_s,
-        u"This development workflow can overwrite the clipboard, including text copied during processing, and paste into whichever field has focus. Clipboard managers may retain text and sync may expose it. Enable for this launch?"_s,
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
-    Assistant assistant(parser.value(fixture), parser.isSet(debugAppend), enableControlled);
+    Assistant assistant(parser.value(fixture), parser.isSet(debugAppend));
     return app.exec();
 }

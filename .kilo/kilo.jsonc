@@ -1,0 +1,7 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "instructions": [
+    "project-glossary.md",
+    "project-memory.md"
+  ]
+}

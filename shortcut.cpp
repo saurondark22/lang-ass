@@ -288,11 +288,6 @@ void Shortcut::sessionClosed(const QDBusMessage &message) {
     else if (message.path() == remoteSession) automationEnded();
 }
 
-void Shortcut::enableAutomation() {
-    if (!automation && requestPath.isEmpty() && !session.isEmpty())
-        request(u"CreateSession"_s, {}, {{u"session_handle_token"_s, uniqueToken()}}, true);
-}
-
 void Shortcut::automationEnded() {
     if (!remoteSession.isEmpty()) {
         bus.disconnect(service, remoteSession, sessionInterface, u"Closed"_s, this, SLOT(sessionClosed(QDBusMessage)));

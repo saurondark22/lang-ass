@@ -5,6 +5,7 @@
 #include <QDBusObjectPath>
 #include <QObject>
 #include <QProcess>
+#include <QStandardPaths>
 #include <array>
 #include <functional>
 
@@ -22,8 +23,7 @@ public:
     bool configurable() const { return !session.isEmpty() && requestPath.isEmpty(); }
     void configure();
     void refresh();
-    bool automationReady() const { return automation || localTools; }
-    void enableAutomation();
+    bool automationReady() const { return localTools; }
     void copySelection();
     void pasteSelection(const QString &text, std::function<void(bool)> done);
     static void showPicker(QWidget &picker, const QString &token);
@@ -67,7 +67,9 @@ private:
     QProcess clipboardWatch;
     bool waitingForCopyOffer = false;
     QProcess clipboardSource;
-    const bool localTools = qEnvironmentVariableIsSet("LANG_ASS_LOCAL_TOOLS");
+    const bool localTools = !QStandardPaths::findExecutable(QStringLiteral("ydotool")).isEmpty()
+        && !QStandardPaths::findExecutable(QStringLiteral("wl-copy")).isEmpty()
+        && !QStandardPaths::findExecutable(QStringLiteral("wl-paste")).isEmpty();
     unsigned clipboardJob = 0;
     bool automation = false, copying = false, remoteRequest = false;
 };
