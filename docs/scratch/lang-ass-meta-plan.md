@@ -28,7 +28,7 @@
 
 Plan the KDE Plasma Wayland text workflow: select text, trigger the hotkey, choose a Prompt, and receive the result in the editor without manual copy or paste on the supported path. Capture before the picker opens; on submission, close the picker before processing so focus can return to the editor. Use fixed output in place of real processing. Providers, models, and speech synthesis are out of scope.
 
-The first milestone requires automatic capture and paste in a controlled editor. Focused-window paste is acceptable only in that controlled workflow, not as a normal-use fallback. Aim to reach apps where the desktop allows ordinary copy and paste, including chat drafts and browser editors such as Google Docs. Those examples are compatibility targets, not milestone blockers or guarantees.
+The [KDE debug workflow](../adr/0001-kde-wayland-debug-text-workflow.md) allows focused-window paste in stock editors for Session 1, not as a normal-use fallback. Chat drafts and browser editors such as Google Docs remain compatibility targets, not guarantees.
 
 ## Session 2
 

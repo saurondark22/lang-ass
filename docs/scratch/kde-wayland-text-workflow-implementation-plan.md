@@ -1,39 +1,11 @@
-# Shared context across sessions
+# KDE Wayland text workflow: remaining work
 
-## Scope and general idea
+## Session 2 handoff
 
-`lang-ass` is a standalone desktop language assistant. This plan covers Session 1 only: a tray-resident Text-to-Text workflow on the current KDE Plasma Wayland desktop. Select text in a separate, disposable editor, trigger the global hotkey, choose Proofread or Rewrite, and get fixed text back in the original selection without manual copy or paste. The editor is an agent-only fixture, not a user-facing app or a product dependency.
+Reuse the tray, request flow, and Proofread and Rewrite picker for offline processing. Replace fixed output with the selected provider and model; load them on demand. Keep the disposable editor agent-only. See the [meta-plan](lang-ass-meta-plan.md) for provider and audio scope and the [debug workflow decision](../adr/0001-kde-wayland-debug-text-workflow.md) for desktop constraints.
 
-## Confirmed decisions
+## Open work
 
-- Use C++20 and Qt 6 Widgets on native Wayland. Use Qt's tray, dialogs, and event loop; no browser engine or managed runtime. Keep the request flow and UI independent of KDE shortcut and focus handling so they can carry over to Windows 11 later. Do not implement a second desktop backend now.
-- The product has two windows: a keyboard-first Prompt picker and Settings. It stays in the tray when both are closed. Expose one configurable global hotkey for Text-to-Text. Ship only the bundled Proofread and Rewrite choices in this milestone.
-- Capture before opening the picker and close it before processing. Automatic capture and paste are limited to the opted-in fixture. Stock apps use typed or pasted input and a copyable result inside the same picker. A failed fixture paste silently leaves the document alone; there is no paste-failure window or automatic fallback to the focused app.
-- A Mode is a developer-maintained capability; a Prompt is a saved instruction bound to one Mode. A request is one submission, not a conversation. Captured text and a replacement target are separate: manual input or matching text alone never authorizes an edit. Keep settings local and never retain request content as history or in logs.
-- Target under 100 MB of proportional set size (PSS) on the current KDE system, both at tray idle and during ordinary picker or Settings use. Include app-owned helpers; exclude the disposable editor and model/provider execution. This is a target, not a measured result. Keep idle work event-driven and allocate windows on demand.
-
-## Deferred open decisions
-
-- Capture and replacement for stock apps, including chat drafts and Google Docs; clipboard preservation and sync behavior; app and desktop version coverage. The fixture demonstrates the request flow, not compatibility with those apps. Assess shortcut activation, capture, and replacement independently. Normal use must never paste based only on focus.
-- Prompt customization, one-off instructions, Text-to-Audio, real inference, provider/model/voice choices, and packaging. Session 2 adds offline processing after setup; it must not preload inference at startup or use remote processing. Windows 11 and GNOME Wayland integration are later work.
-
-## Sources and references
-
-- [Meta-plan](lang-ass-meta-plan.md) and [project handover](../handoff/handover.md). The confirmed Session 1 scope narrows automatic editing to the disposable fixture. No app code or ADRs existed when planning began.
-- [Qt Widgets tray API](https://doc.qt.io/qt-6/qsystemtrayicon.html), [XDG Global Shortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html), [KDE portal backend](https://github.com/KDE/xdg-desktop-portal-kde/blob/master/src/globalshortcuts.cpp), [KGlobalAccel](https://api.kde.org/kglobalaccel.html), [KDE shortcut activation event](https://github.com/KDE/kglobalacceld/blob/master/src/component.cpp), and [Wayland activation](https://wayland.app/protocols/xdg-activation-v1).
-- Local inspection found Plasma/KWin 6.8.3, Qt 6.12.1, Global Shortcuts portal v2, and KWin's running KGlobalAccel service. Interface availability does not establish that the backend forwards activation tokens or that the picker receives keyboard focus.
-
-# Session-specific context
-
-## Session 1:
-
-1. **Tray and Settings.** Use `QSystemTrayIcon` with Open Picker, Settings, and Quit actions. Open Picker from the tray starts manual input; only the global hotkey attempts external capture. Keep one resident assistant instance. Closing a window does not quit the app. Give the Text-to-Text shortcut a stable action ID and show its actual binding or unbound/unavailable state in Settings. Let the desktop own shortcut persistence; do not keep a competing saved binding.
-2. **KDE shortcut and activation.** Start with the Global Shortcuts portal through Qt D-Bus under a stable desktop app ID. Create a session and bind the action once per session. Use the desktop configuration UI from Settings and refresh the displayed binding when it changes. Use the activation token, if supplied, for the picker through Qt's Wayland activation path after the bounded capture attempt. A portal callback alone is not success: the picker must actually take keyboard input. The KDE backend source shows that it can omit the token. If the portal cannot open a focused picker on this desktop, use KDE's native KGlobalAccel registration and the component's `pressed` event with `xdgActivationToken` instead. Keep only one active registration. If the binding is missing, denied, or unavailable, leave tray access working. Do not force focus or synthesize keystrokes.
-3. **Request flow.** Keep a single in-memory request. On hotkey, ask the opted-in fixture for its live selection before showing any window. The reply contains text and an opaque, one-use replacement target. Missing, empty, or timed-out capture opens the picker with a short explanation and manual input. Use Up/Down to choose a Prompt, Enter to submit, and Escape to cancel; keep normal editing keys available in the manual input. Do not let repeated activations replace pending input. On submit, close the picker, then pass the input text and Prompt ID to a deterministic stub that returns distinct fixed text for Proofread and Rewrite. The stub receives no target; delivery is a separate step. Show manual results read-only with an explicit Copy action in the same picker. Drop request data on completion or cancel, keeping a separate result only while it is visible. Ignore late replies for a finished request.
-4. **Controlled editor.** Keep the fixture outside the product build and distribution. Use a separate single-window plain-text process and enable its adapter only in an explicit development run. Exchange capture and apply messages over a user-private local socket in a per-run directory; no network listener, clipboard access, or key injection. At capture time, require that the fixture's editing control has keyboard focus and a nonempty selection. Bind the target to that editor instance, selection range, and document/selection generation. After the picker closes and the fixed result is ready, apply the text as one editor-local replacement only if keyboard focus has returned to the same editable control and the target still matches. Allow a bounded wait for focus to return. A changed selection, including moving to identical text elsewhere, invalidates the target. Disconnect, expiry, cancellation, or an invalid target leaves the editor unchanged; never retry a paste whose outcome is unknown.
-
-# Session dependencies
-
-Session 1 has no upstream implementation dependency. Start with the real KDE hotkey-to-focused-picker path, since shell activation is the main platform risk. The tray/settings and manual fixed-result flow can proceed alongside the disposable editor once the capture and apply messages are agreed. Join both sides after the picker can close before result processing and the fixture can validate its target.
-
-Session 2 implementation follows Session 1 and reuses its input, Prompt selection, and result delivery flow. Offline provider, model, and voice research can overlap with Session 1. Stock-app coverage and additional desktop backends do not block either session. The user starts implementation sessions.
+- Before normal use, verify the original editable target or present a copyable result. Preserve the clipboard without overwriting newer content and account for clipboard history and sync.
+- Check app coverage separately for shortcut delivery, selection capture, picker focus, and paste. Verify empty capture, repeated identical copies, permission denial, and portal restart. Measure tray and active PSS against the 100 MB target.
+- Validate CMake configuration when CMake is available. Direct GCC/Qt builds passed. Focused Qt checks covered the fixture and shortcut client before stock-editor support. Live KDE testing confirmed the fixed append workflow with the local helper path; it did not establish broad compatibility.
