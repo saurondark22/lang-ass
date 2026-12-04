@@ -15,3 +15,8 @@ Standalone desktop language assistant.
 **Replacement target**: The original editable selection eligible to receive the result of its request. Captured text alone does not identify a replacement target.
 
 **Provider**: A source of text generation or speech synthesis for the assistant.
+
+**Model reference**: The text identifier for a downloadable model artifact or the repository that offers it.
+_Avoid_: Model string
+
+**Model inventory**: The set of model artifacts installed and managed by the assistant, whether or not selected for processing.
