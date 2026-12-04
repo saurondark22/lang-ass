@@ -21,7 +21,7 @@
 - [shortcut.cpp](shortcut.cpp) / [shortcut.h](shortcut.h): dedicated session-bus connection, portal registration and shortcut binding, activation, and capture/paste via an existing `ydotool` setup and `wl-clipboard`. See the [debug ADR](docs/adr/0001-kde-wayland-debug-text-workflow.md) for scope and safety limits.
 - [io.github.lang_ass.LangAss.desktop](io.github.lang_ass.LangAss.desktop): matching desktop identity for Host Registry.
 - [fixture/editor.cpp](fixture/editor.cpp) / [fixture_protocol.h](fixture_protocol.h): agent-only editor and bounded local-socket protocol. `lang-ass-fixture` is excluded from the default build. It prints its socket path; pass that to the assistant with `--fixture-socket PATH` for a controlled replacement test. Leave it off for regular-editor smoke tests.
-- [KDE workflow backlog](docs/scratch/kde-wayland-text-workflow-implementation-plan.md), [offline verification backlog](docs/scratch/offline-processing-implementation-plan.md), [product handover](docs/handoff/handover.md), and [glossary](project-glossary.md).
+- [KDE shortcut tap plan](docs/scratch/kde-wayland-shortcut-tap-implementation-plan.md), [remaining work](docs/scratch/lang-ass-meta-plan.md#remaining-work), [offline verification backlog](docs/scratch/offline-processing-implementation-plan.md), [product handover](docs/handoff/handover.md), and [glossary](project-glossary.md).
 
 ## Retro baseline
 

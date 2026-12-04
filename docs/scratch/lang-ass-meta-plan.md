@@ -23,5 +23,6 @@
 
 ## Remaining work
 
-- [KDE Wayland workflow](kde-wayland-text-workflow-implementation-plan.md): safe replacement and desktop verification.
+- [KDE Wayland shortcut tap](kde-wayland-shortcut-tap-implementation-plan.md): recognize complete, uninterrupted taps before capture.
+- KDE Wayland normal-use workflow: preserve the clipboard without overwriting newer content, account for clipboard history and sync, and verify the original editable target or show a copyable result. Track selection capture, picker focus, and replacement as separate capabilities.
 - [Offline processing](offline-processing-implementation-plan.md): model setup, runtime verification, and deferred provider work.

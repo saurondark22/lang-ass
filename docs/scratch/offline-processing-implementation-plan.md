@@ -9,4 +9,4 @@
 ## Deferred scope
 
 - General provider and voice selection, alternative speech assets, authenticated repositories, arbitrary URLs, local imports, split or multimodal models, GPU execution, and broader Linux packaging.
-- Keep normal-use capture, safe clipboard restoration, and replacement in the [KDE workflow backlog](kde-wayland-text-workflow-implementation-plan.md). The [offline processing ADR](../adr/0002-local-cpu-processing.md) and [clipboard ADR](../adr/0001-kde-wayland-debug-text-workflow.md) record the implemented boundaries.
+- Keep normal-use capture, safe clipboard restoration, and replacement outside the offline processing scope; see [remaining work in the meta-plan](lang-ass-meta-plan.md#remaining-work). The [offline processing ADR](../adr/0002-local-cpu-processing.md) and [clipboard ADR](../adr/0001-kde-wayland-debug-text-workflow.md) record the implemented boundaries.
